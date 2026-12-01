@@ -46,7 +46,10 @@ const Footer = () => {
           <div>
             <h4 className="text-white font-medium mb-4">Games</h4>
             <ul className="space-y-2">
+              <li><Link href="/games/myfriend-riley">My Friend Riley</Link></li>
+              <li><Link href="/games/rythhum">RythHum</Link></li>
               <li><Link href="/games/walkxr">WalkXR</Link></li>
+              <li><Link href="/games/smallmomentwalk">Small Moments Walk</Link></li>
               <li><Link href="/games/karma">Karma The Six Realms</Link></li>
               <li><Link href="/games/aib">Adventures In Breath</Link></li>
             </ul>

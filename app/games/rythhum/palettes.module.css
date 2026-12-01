@@ -1,7 +1,13 @@
 /* To change the default, use verse-violet, moonlit-indigo, velvet-plum, or woodland here. */
-@value defaultPalette: verse-violet;
+@value defaultPalette: woodland;
 
 .page {
+  --rh-button-start: var(--rh-accent);
+  --rh-button-edge: var(--rh-accent);
+  --rh-button-shadow: #7842b22b;
+  --rh-video-frame: var(--rh-page);
+  --rh-video-shadow: #3b492b18;
+  --rh-icon-bg: var(--rh-storm);
   --rh-brand: var(--rh-accent);
   --rh-film-label: var(--rh-accent);
   --rh-forest-label: var(--rh-accent);
@@ -64,15 +70,20 @@ body:has(> .page) > nav {
 
 .page[data-palette="woodland"] {
   --rh-page: #fff9ec;
-  --rh-forest: #eaf0dd;
-  --rh-storm: #eee6f3;
-  --rh-practice: #edeadd;
+  --rh-forest: #edf0dc;
+  --rh-storm: #ebe5f4;
+  --rh-practice: #eee9dc;
   --rh-ink: #203c2d;
   --rh-body: #465646;
   --rh-accent: #765292;
-  --rh-button: #6736a0;
+  --rh-button: #7b3ed9;
   --rh-button-hover: #542985;
   --rh-line: #af9db7;
+
+  --rh-button-start: #9b55f0;
+  --rh-button-edge: #b980f3;
+  --rh-video-frame: #fffdf7;
+  --rh-icon-bg: #e0d3ed;
 
   /* Original woodland details. The dark palettes share these roles with their base colors. */
   --rh-brand: #654185;
@@ -88,4 +99,11 @@ body:has(> .page) > nav {
   --rh-focus: var(--rh-button);
   --rh-button-ink: #fff;
   --rh-player-bg: #20372c;
+}
+
+/* Match the original editorial typography without affecting the shared site shell. */
+.page h1,
+.page h2,
+.page h3 {
+  font-family: Georgia, "Times New Roman", serif;
 }

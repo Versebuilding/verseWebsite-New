@@ -114,7 +114,7 @@ export const People = [
   },
   {
     name: 'Timo',
-    role: 'Research',
+    role: 'Research Scientist" & "Artificial Intelligence Enginee',
     img: '/images/team-members/team-member-17.webp',
     special: false
   },

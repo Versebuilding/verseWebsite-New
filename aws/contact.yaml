@@ -1,0 +1,247 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: The Verse contact API, message archive and team notifications
+Parameters:
+  TeamEmail:
+    Type: String
+    AllowedPattern: '[^@\s]+@[^@\s]+\.[^@\s]+'
+  SiteOrigin:
+    Type: String
+    Default: https://verse-website.amplify.app
+    AllowedPattern: 'https://[a-zA-Z0-9.-]+'
+Resources:
+  Messages:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: id, AttributeType: S}]
+      KeySchema: [{AttributeName: id, KeyType: HASH}]
+      StreamSpecification: {StreamViewType: NEW_IMAGE}
+  Limits:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: id, AttributeType: S}]
+      KeySchema: [{AttributeName: id, KeyType: HASH}]
+      TimeToLiveSpecification: {AttributeName: expires, Enabled: true}
+  Alerts:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription:
+        - Protocol: email
+          Endpoint: !Ref TeamEmail
+  Api:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Ref AWS::StackName
+      ProtocolType: HTTP
+      CorsConfiguration:
+        AllowOrigins: [!Ref SiteOrigin]
+        AllowMethods: [POST]
+        AllowHeaders: [content-type]
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref Api
+      StageName: $default
+      AutoDeploy: true
+      DefaultRouteSettings: {ThrottlingBurstLimit: 5, ThrottlingRateLimit: 2}
+  Integration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Api
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt Submit.Arn
+      PayloadFormatVersion: '2.0'
+  Route:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: POST /contact
+      Target: !Sub integrations/${Integration}
+  Invoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref Submit
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*/POST/contact
+  SubmitRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: Store
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: dynamodb:UpdateItem
+                Resource: !GetAtt Limits.Arn
+              - Effect: Allow
+                Action: dynamodb:PutItem
+                Resource: [!GetAtt Limits.Arn, !GetAtt Messages.Arn]
+  Submit:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.13
+      Handler: index.handler
+      Timeout: 12
+      Role: !GetAtt SubmitRole.Arn
+      Environment:
+        Variables:
+          ORIGIN: !Ref SiteOrigin
+          MESSAGES: !Ref Messages
+          LIMITS: !Ref Limits
+      Code:
+        ZipFile: |
+          import boto3, hashlib, json, os, re, time, uuid
+          from datetime import datetime, timezone
+          db = boto3.client('dynamodb')
+          sizes = dict(name=100, email=254, message=5000, links=1000, category=100, platform=100, intent=20)
+
+          def reply(code):
+              return {'statusCode': code, 'body': json.dumps({'ok': code == 200})}
+
+          def digest(value):
+              return hashlib.sha256(value.encode()).hexdigest()
+
+          def handler(event, context):
+              headers = event.get('headers', {})
+              if headers.get('origin') != os.environ['ORIGIN']:
+                  return reply(403)
+              if headers.get('content-type','').split(';')[0].lower() != 'application/json':
+                  return reply(400)
+              try:
+                  raw = event['body']
+                  if event.get('isBase64Encoded') or len(raw) > 30000:
+                      return reply(400)
+                  data = json.loads(raw)
+                  if not isinstance(data, dict) or data.get('company'):
+                      return reply(400)
+                  fields = {}
+                  for key, limit in sizes.items():
+                      value = data.get(key)
+                      value = '' if value is None else value
+                      if not isinstance(value, str) or len(value) > limit or '\x00' in value:
+                          return reply(400)
+                      value.encode()
+                      fields[key] = value.strip()
+                  if not fields['message'] or fields['intent'] not in ('general','project','feedback','partnership'):
+                      return reply(400)
+                  if not re.fullmatch(r'[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+', fields['email']):
+                      return reply(400)
+              except (TypeError, ValueError, KeyError, RecursionError):
+                  return reply(400)
+
+              now = int(time.time())
+              limits = os.environ['LIMITS']
+              ip = event['requestContext']['http']['sourceIp']
+              bucket = str(now // 900)
+              try:
+                  db.update_item(TableName=limits,
+                      Key={'id': {'S': 'rate-' + digest(ip + ':' + bucket)}},
+                      UpdateExpression='SET expires = :ttl ADD hits :one',
+                      ConditionExpression='attribute_not_exists(hits) OR hits < :max',
+                      ExpressionAttributeValues={':ttl':{'N':str(now+1800)}, ':one':{'N':'1'}, ':max':{'N':'3'}})
+              except db.exceptions.ConditionalCheckFailedException:
+                  return reply(429)
+
+              elapsed = data.get('elapsed')
+              text = fields['message'] + ' ' + fields['links']
+              suspect = (type(elapsed) is not int or elapsed < 1000 or
+                         len(re.findall(r'https?://|www\.', text, re.I)) > 4 or
+                         re.search(r'<\s*(script|iframe)\b', text, re.I))
+              fields.update(id=str(uuid.uuid4()), createdAt=datetime.now(timezone.utc).isoformat(),
+                            status='review' if suspect else 'unread',
+                            notification='held' if suspect else 'pending')
+              fingerprint = digest(json.dumps([fields[k].casefold() for k in sizes]))
+              try:
+                  db.transact_write_items(TransactItems=[
+                      {'Put': {'TableName':limits,
+                               'Item':{'id':{'S':'dup-'+fingerprint},'expires':{'N':str(now+900)}},
+                               'ConditionExpression':'attribute_not_exists(id) OR expires <= :now',
+                               'ExpressionAttributeValues':{':now':{'N':str(now)}}}},
+                      {'Put': {'TableName':os.environ['MESSAGES'],
+                               'Item':{k:{'S':v} for k,v in fields.items()}}}])
+              except db.exceptions.TransactionCanceledException as exc:
+                  if (exc.response.get('CancellationReasons') or [{}])[0].get('Code') != 'ConditionalCheckFailed':
+                      raise
+              return reply(200)
+  NotifyRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: Notify
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [dynamodb:GetRecords, dynamodb:GetShardIterator, dynamodb:DescribeStream, dynamodb:ListStreams]
+                Resource: !GetAtt Messages.StreamArn
+              - Effect: Allow
+                Action: dynamodb:UpdateItem
+                Resource: !GetAtt Messages.Arn
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref Alerts
+  Notify:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.13
+      Handler: index.handler
+      Timeout: 15
+      Role: !GetAtt NotifyRole.Arn
+      Environment:
+        Variables:
+          TOPIC: !Ref Alerts
+          MESSAGES: !Ref Messages
+      Code:
+        ZipFile: |
+          import boto3, os
+          sns = boto3.client('sns')
+          db = boto3.client('dynamodb')
+
+          def handler(event, context):
+              for record in event['Records']:
+                  if record['eventName'] != 'INSERT':
+                      continue
+                  row = record['dynamodb']['NewImage']
+                  if row['notification']['S'] != 'pending':
+                      continue
+                  body = '\n'.join(k + ': ' + row[k]['S'] for k in
+                      ('id','createdAt','intent','name','email','category','platform','links','message') if row[k]['S'])
+                  sns.publish(TopicArn=os.environ['TOPIC'], Subject='The Verse | New website inquiry',
+                              Message='Visitor-provided content. Verify links before opening.\n\n'+body)
+                  db.update_item(TableName=os.environ['MESSAGES'], Key={'id':row['id']},
+                      UpdateExpression='SET #n = :state', ExpressionAttributeNames={'#n':'notification'},
+                      ExpressionAttributeValues={':state':{'S':'published'}})
+  Deliver:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !GetAtt Messages.StreamArn
+      FunctionName: !Ref Notify
+      StartingPosition: TRIM_HORIZON
+      BatchSize: 1
+      MaximumRetryAttempts: 5
+Outputs:
+  ContactUrl:
+    Value: !Sub ${Api.ApiEndpoint}/contact
+  MessageTable:
+    Value: !Ref Messages

@@ -1,6 +1,6 @@
+import PalettePage, { PaletteLink } from '@/app/components/PalettePage';
 import type { Metadata } from 'next';
 import Image from 'next/image';
-import Link from 'next/link';
 import { Baloo_2, Lexend } from 'next/font/google';
 import { RileyStage, FeelingsPicker, BloomCycle } from './RileyInteractions';
 import styles from './riley.module.css';
@@ -16,10 +16,8 @@ const paletteOptions = [
   ['verse-violet', 'Verse violet'], ['moonlit-indigo', 'Moonlit indigo'],
   ['velvet-plum', 'Velvet plum'], ['original', 'Original light'],
 ];
-export default async function RileyPage({ searchParams }: { searchParams: Promise<{ palette?: string | string[] }> }) {
-  const { palette } = await searchParams;
-  const activePalette = typeof palette === 'string' && paletteOptions.some(([id]) => id === palette) ? palette : palettes.defaultPalette;
-  return <main id="mfr" data-palette={activePalette} className={`${styles.page} ${palettes.page} ${display.variable} ${body.variable}`}>
+export default function RileyPage() {
+  return <PalettePage id="mfr" choices={paletteOptions.map(([id]) => id)} fallback={palettes.defaultPalette} className={`${styles.page} ${palettes.page} ${display.variable} ${body.variable}`}>
 
   <div className={styles["wrap"]}>
 
@@ -157,11 +155,11 @@ export default async function RileyPage({ searchParams }: { searchParams: Promis
     <details className={styles['palette-preview']}>
       <summary>Preview page colors</summary>
       <div className={styles['palette-links']}>
-        {paletteOptions.map(([id, label]) => <Link key={id} href={`?palette=${id}`} scroll={false} aria-current={activePalette === id ? 'true' : undefined}>{label}</Link>)}
+        {paletteOptions.map(([id, label]) => <PaletteLink key={id} value={id}>{label}</PaletteLink>)}
       </div>
     </details>
   </div>
 
-  </main>;
+  </PalettePage>;
 }
 

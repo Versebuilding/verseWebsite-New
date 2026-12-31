@@ -1,3 +1,4 @@
+import PalettePage from '@/app/components/PalettePage';
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import ForestSections from './ForestSections';
@@ -10,16 +11,10 @@ export const metadata: Metadata = {
 
 const previewPalettes = ['verse-violet', 'moonlit-indigo', 'velvet-plum', 'woodland'];
 
-export default async function RythHumPage({ searchParams }: {
-  searchParams: Promise<{ palette?: string | string[] }>;
-}) {
-  const { palette } = await searchParams;
-  const activePalette = typeof palette === 'string' && previewPalettes.includes(palette)
-    ? palette
-    : palettes.defaultPalette;
+export default function RythHumPage() {
 
   return (
-    <main data-palette={activePalette} className={`${palettes.page} bg-(color:--rh-page) text-(color:--rh-ink) [font-family:Trebuchet_MS,Arial,sans-serif]`}>
+    <PalettePage choices={previewPalettes} fallback={palettes.defaultPalette} className={`${palettes.page} bg-(color:--rh-page) text-(color:--rh-ink) [font-family:Trebuchet_MS,Arial,sans-serif]`}>
       <a href="#overview" className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded focus:bg-(color:--rh-page) focus:p-3">Skip to content</a>
       <section id="overview" tabIndex={-1} aria-labelledby="rythhum-title" className="relative isolate overflow-hidden">
         <div className="relative mx-auto max-w-[120rem]">
@@ -67,6 +62,6 @@ export default async function RythHumPage({ searchParams }: {
 
       <ForestSections />
       <p className="px-6 py-8 text-center text-sm text-(color:--rh-secondary)">A little hum. A brighter world</p>
-    </main>
+    </PalettePage>
   );
 }

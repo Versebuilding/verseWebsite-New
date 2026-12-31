@@ -41,14 +41,19 @@ export default function NewsletterForm() {
     }
 
     try {
-      const res = await fetch('/api/newsletter', {
+      const endpoint = process.env.NEXT_PUBLIC_NEWSLETTER_URL;
+      if (!endpoint) {
+        toast.error('Please email team@versebuilding.com to request a newsletter subscription.');
+        return;
+      }
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, source: 'footer' }),
       });
       const data: unknown = await res.json().catch(() => ({}));
 
-      if (!res.ok) {
+      if (!res.ok || !isRecord(data) || data.ok !== true) {
         toast.error(errMsg(data));
         return;
       }

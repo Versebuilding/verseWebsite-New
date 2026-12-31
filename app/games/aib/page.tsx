@@ -1,5 +1,5 @@
 import Image from 'next/image'
-import { getAibCards, getAibFirstCatImage, getAibFirstImage, getAibHeroVideo, getAibSecondCatVideo } from './aib'
+import { aibCards } from './aib'
 import FeedbackCards from './Feedback'
 
 export const metadata = {
@@ -8,26 +8,13 @@ export const metadata = {
     'Adventures in Breath (AiB) is a series of breath based games that turn therapeutic breathing practices into immersive, playful experiences making mindfulness fun and accessible for all.',
 }
 
-const AibPage = async () => {
-  const video = await getAibHeroVideo()
-  const image = await getAibFirstImage()
-  const catFirstImage = await getAibFirstCatImage()
-  const sleepCat = await getAibSecondCatVideo()
-  const aibCards = await getAibCards()
-
+const AibPage = () => {
+  const image = { url: '/images/games/aib.png', altText: 'Adventures in Breath preview' }
+  const catFirstImage = { url: '/images/games/aib.png', altText: '' }
   return (
     <>
-      {/* Hero video */}
       <section className="relative w-full h-screen overflow-hidden">
-        <video
-          autoPlay
-          loop
-          muted
-          playsInline
-          className="absolute w-full h-full object-cover"
-          src={video?.url}
-
-        />
+        <Image src={image.url} alt={image.altText} fill priority className="object-cover" />
         <div className="relative z-10 text-white p-10" />
       </section>
 
@@ -60,7 +47,7 @@ const AibPage = async () => {
             <div className="absolute right-0 top-0 -translate-y-[330px] translate-x-20">
               <Image
                 src={catFirstImage.url}
-                alt={catFirstImage.altText || 'Aib Cat Image'}
+                alt={catFirstImage.altText}
                 width={400}
                 height={200}
                 className="rounded-md"
@@ -74,9 +61,7 @@ const AibPage = async () => {
       {/* Section 3 */}
       <section className="bg-white flex items-center gap-2 justify-center">
         <h1 className="text-black text-4xl font-extrabold font-Questrial">Ready, Set, Breathe</h1>
-        {sleepCat?.url && (
-          <video autoPlay loop muted playsInline src={sleepCat.url} className="w-60 h-44" />
-        )}
+        <Image src={image.url} alt="" width={240} height={176} className="w-60 h-44 object-contain" />
       </section>
 
       {/* Section 4 */}
@@ -90,12 +75,12 @@ const AibPage = async () => {
         {/* Cards */}
         <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-3 gap-10 mt-10">
           {aibCards.map((card) => (
-            <div key={card.id} className="rounded-xl shadow-md overflow-hidden bg-white hover:shadow-xl transition duration-300">
+            <div key={card.title} className="rounded-xl shadow-md overflow-hidden bg-white hover:shadow-xl transition duration-300">
               <div className="relative rounded-t-xl overflow-hidden">
                 <div className="relative w-full h-64">
                   <Image
                     src={card.url}
-                    alt={card.altText || card.title}
+                    alt={card.title}
                     fill
                     className="object-cover"
                     sizes="(max-width: 768px) 100vw, 33vw"

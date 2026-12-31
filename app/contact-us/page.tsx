@@ -1,7 +1,8 @@
 'use client'
 
+import contactConfig from '../../public/contact.json'
 import Image from 'next/image'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useEffect, useRef } from 'react'
 import { ChevronDown } from 'lucide-react'
 import {
   DropdownMenu,
@@ -62,7 +63,17 @@ export default function ContactUs() {
   const [loading, setLoading] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  // honeypot anti spammmm
+  const [endpoint, setEndpoint] = useState(contactConfig.url)
+  const started = useRef(0)
+  useEffect(() => {
+    started.current = Date.now()
+    fetch('/contact.json', { cache: 'no-store' })
+      .then(response => response.json())
+      .then(({ url }) => {
+        if (url === contactConfig.url || /^https:\/\/[a-z0-9]+\.execute-api\.[a-z0-9-]+\.amazonaws\.com\/contact$/.test(url)) setEndpoint(url)
+      })
+      .catch(() => setEndpoint(contactConfig.url))
+  }, [])
   const [company, setCompany] = useState('')
 
   const showProjectDetails = intent === 'project' || intent === 'partnership'
@@ -86,29 +97,20 @@ export default function ContactUs() {
     setNote(null)
     setError(null)
 
-    if (company.trim().length > 0) {
-      setLoading(false)
-      setError('Submission blocked.')
-      return
-    }
-    const composed =
-      `Intent: ${INTENTS.find(i => i.key === intent)?.label}\n` +
-      (category ? `Category: ${category}\n` : '') +
-      (platform ? `Platform: ${platform}\n` : '') +
-      (links ? `Links: ${links}\n` : '') +
-      `\n—\n${message}`
-
     try {
-      const res = await fetch('/api/contact-us', {
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, message: composed, intent, category, platform, links }),
+        signal: AbortSignal.timeout(20000),
+        body: JSON.stringify({
+          name, email, message, intent, company, elapsed: Date.now() - started.current,
+          ...(showProjectDetails ? { category, platform, links } : {}),
+        }),
       })
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}))
-        throw new Error(data?.error || 'Something went wrong !')
-      }
-
+      if (res.status === 429) throw new Error('Too many messages. Please try again in 15 minutes.')
+      if (res.status === 400) throw new Error('Check your email address and message and try again.')
+      if (!res.ok || !(await res.json()).ok) throw new Error('Could not confirm delivery.')
+      started.current = Date.now()
       setNote('Thanks! We received your message.')
       setName(''); setEmail(''); setMessage('')
       setCategory(null); setPlatform(null); setLinks('')
@@ -186,7 +188,7 @@ export default function ContactUs() {
         <div>
           <label htmlFor="name" className="block text-sm mb-1 text-white/90">Name</label>
           <input
-            id="name"
+            id="name" maxLength={100}
             name="name"
             autoComplete="name"
             type="text"
@@ -203,7 +205,7 @@ export default function ContactUs() {
             Email <span className="text-pink-300">*</span>
           </label>
           <input
-            id="email"
+            id="email" maxLength={254}
             name="email"
             autoComplete="email"
             type="email"
@@ -221,7 +223,7 @@ export default function ContactUs() {
             {messageLabel} <span className="text-pink-300">*</span>
           </label>
           <textarea
-            id="message"
+            id="message" maxLength={5000}
             name="message"
             rows={4}
             required
@@ -282,7 +284,7 @@ export default function ContactUs() {
             <div>
               <label htmlFor="links" className="block text-sm mb-1 text-white/90">Links (optional)</label>
               <input
-                id="links"
+                id="links" maxLength={1000}
                 type="text"
                 value={links}
                 onChange={(e) => setLinks(e.target.value)}
@@ -306,8 +308,8 @@ export default function ContactUs() {
           </p>
         </div>
 
-        {note && <p className="text-green-300 text-sm">{note}</p>}
-        {error && <p className="text-red-300 text-sm">{error}</p>}
+        {note && <p role="status" className="text-green-300 text-sm">{note}</p>}
+        {error && <p role="alert" className="text-red-300 text-sm">{error}</p>}
       </form>
     </div>
   )

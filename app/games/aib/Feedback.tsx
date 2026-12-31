@@ -1,34 +1,16 @@
 'use client'
 
-import { useEffect, useState, useMemo } from 'react'
+import Image from 'next/image'
+import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 
-type FeedbackCard = {
-  id: number
-  url: string
-  altText?: string | null
-  title: string
-  type: 'image' | 'video'
-}
+const cards = [
+  { id: 1, title: 'I enjoyed it', url: '/images/games/aib.png' },
+  { id: 2, title: 'Needs improvement', url: '/images/games/aib.png' },
+]
 
 const FeedbackCards = () => {
-  const [cards, setCards] = useState<FeedbackCard[]>([])
-  const [selected, setSelected] = useState<FeedbackCard | null>(null)
-
-  useEffect(() => {
-    const fetchFeedback = async () => {
-      const [imageRes, videoRes] = await Promise.all([
-        fetch('/api/feedback?type=image'),
-        fetch('/api/feedback?type=video'),
-      ])
-      const [images, videos] = await Promise.all([imageRes.json(), videoRes.json()])
-      setCards([...images, ...videos])
-    }
-    fetchFeedback()
-  }, [])
-  const videos = useMemo(() => cards.filter(c => c.type === 'video'), [cards])
-
-
+  const [selected, setSelected] = useState<typeof cards[number] | null>(null)
 
   return (
     <section className="bg-white pb-20">
@@ -39,19 +21,14 @@ const FeedbackCards = () => {
 
 
       <div className="mx-auto grid max-w-2xl grid-cols-2 gap-5 sm:gap-6">
-        {videos.map(card => (
+        {cards.map(card => (
           <button
             key={card.id}
             onClick={() => setSelected(card)}
             className="group overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-neutral-200 transition hover:shadow-2xl"
           >
             <div className="aspect-square w-full bg-white">
-              <video
-                src={card.url}
-                autoPlay
-                muted
-                loop
-                playsInline
+              <Image src={card.url} alt="" width={320} height={320}
                 className="h-full w-full object-contain"
               />
             </div>
@@ -82,12 +59,7 @@ const FeedbackCards = () => {
             >
               <div className="flex items-center gap-4">
                 <div className="h-16 w-16 overflow-hidden rounded-xl ring-1 ring-neutral-200">
-                  <video
-                    src={selected.url}
-                    autoPlay
-                    muted
-                    loop
-                    playsInline
+                  <Image src={selected.url} alt="" width={320} height={320}
                     className="h-full w-full object-contain bg-white"
                   />
                 </div>

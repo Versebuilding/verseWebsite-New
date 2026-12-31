@@ -1,3 +1,4 @@
+import PalettePage, { PaletteLink } from '@/app/components/PalettePage';
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -24,15 +25,10 @@ const benefits = [
   { title: 'Real impact', icon: Sparkles, description: 'Grounded in behavioral science to support well-being.' },
 ];
 
-export default async function SmallMomentWalk({ searchParams }: {
-  searchParams: Promise<{ palette?: string | string[] }>;
-}) {
-  const { palette } = await searchParams;
-  const activePalette = typeof palette === 'string' && paletteOptions.some(([value]) => value === palette)
-    ? palette : palettes.defaultPalette;
+export default function SmallMomentWalk() {
 
   return (
-    <main className={`${palettes.page} ${styles.page}`} data-palette={activePalette}>
+    <PalettePage className={`${palettes.page} ${styles.page}`} choices={paletteOptions.map(([id]) => id)} fallback={palettes.defaultPalette}>
       <div className={`${styles.wrap} mx-auto w-full px-5 sm:px-8 lg:px-12`}>
         <section className={styles.hero} aria-labelledby="smw-title">
           <div className={styles.intro}>
@@ -86,11 +82,11 @@ export default async function SmallMomentWalk({ searchParams }: {
           <summary>Preview page colors</summary>
           <nav aria-label="Page color previews" className="mt-4 flex flex-wrap gap-3">
             {paletteOptions.map(([value, label]) => (
-              <Link key={value} href={`?palette=${value}#palettes`} scroll={false} aria-current={activePalette === value ? 'true' : undefined}>{label}</Link>
+              <PaletteLink key={value} value={value} hash="#palettes">{label}</PaletteLink>
             ))}
           </nav>
         </details>
       </div>
-    </main>
+    </PalettePage>
   );
 }

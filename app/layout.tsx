@@ -43,11 +43,11 @@ export default function RootLayout({
   // const [navOpen, setNavOpen] = useState(false)
   return (
     <>
-    <ToastContainer position="top-center"/>
 <html lang="en" className={`${orbitron.variable} ${questrial.variable} ${unbounded.variable}`}>
       <body
  className="font-questrial antialiased">
       
+        <ToastContainer position="top-center"/>
         <Navbar />
         {children}
         <Footer />

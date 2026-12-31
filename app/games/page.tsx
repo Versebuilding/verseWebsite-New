@@ -11,6 +11,12 @@ export const metadata = {
 
 const experiences = [
   {
+    title: 'Karma: The Six Realms',
+    description: 'A prosocial exploration through the Buddhist 6 Realms where you are rewarded for being empathetic, altruistic, cooperative and collaborative. It is a prosocial game that primes prosocial behaviour',
+    image: '/images/karma/dream-wheel.webp',
+    slug: 'karma'
+  },
+  {
     title: 'My Friend Riley',
     description: 'My Friend Riley is a cozy wellbeing game for kids. Hum along on a magical rollercoaster, slice through stress, and come home to a living garden where every feeling has a furry friend.',
     image: '/images/games/myfriendriley.png',
@@ -35,12 +41,12 @@ const experiences = [
     image: '/images/games/walkxr.jpeg',
     slug: 'walkxr'
   },
-  {
-    title: 'Karma: The Six Realms',
-    description: 'A prosocial exploration through the Buddhist 6 Realms where you are rewarded for being empathetic, altruistic, cooperative and collaborative. It is a prosocial game that primes prosocial behaviour',
-    image: '/images/games/karma.png',
-    slug: 'karma'
-  },
+  // {
+  //   title: 'Karma: The Six Realms',
+  //   description: 'A prosocial exploration through the Buddhist 6 Realms where you are rewarded for being empathetic, altruistic, cooperative and collaborative. It is a prosocial game that primes prosocial behaviour',
+  //   image: '/images/games/karma.png',
+  //   slug: 'karma'
+  // },
   {
     title: 'Adventures in Breath',
     description: 'Games that make you breath. Imagine playing a game like Angry Birds or Temple Run, but instead of traditional controls, you use your breath to move characters and interact with the game environment. Breathe, have fun, and improve your health/well-being',

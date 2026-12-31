@@ -1,12 +1,10 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 
 export const metadata: Metadata = {
   title: 'Citizen Science | The Verse',
   description:
     'Help us build an open source project on breath and humming detection at versebuilding.com.',
 }
-const LAST_UPDATED = 'December 17, 2024'
 
 export default function BreathDetectionPage() {
   return (

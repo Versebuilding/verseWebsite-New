@@ -1,8 +1,8 @@
 {
   "name": "verse-website",
   "deploy": {
-    "install": "echo skip",
-    "build": "echo skip",
+    "install": "npm ci",
+    "build": "npm run build",
     "output_directory": "out"
   }
 }

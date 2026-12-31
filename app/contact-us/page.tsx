@@ -93,23 +93,42 @@ export default function ContactUs() {
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    setLoading(true)
+    if (loading) return
     setNote(null)
     setError(null)
 
+    const elapsed = Date.now() - started.current
+    if (company || elapsed < 1500 || !message.trim()) {
+      setError('Please check your message and try again in a moment.')
+      return
+    }
+    setLoading(true)
     try {
+      const [{ solveChallenge }, { deriveKey }] = await Promise.all([
+        import('altcha-lib'),
+        import('altcha-lib/algorithms/web/pbkdf2'),
+      ])
+      const response = await fetch(endpoint, { cache: 'no-store', signal: AbortSignal.timeout(10000) })
+      if (response.status === 429) throw new Error('Too many requests. Please wait a minute and retry.')
+      if (!response.ok) throw new Error('Verification unavailable. Please try again later.')
+      const challenge = await response.json()
+      const solution = await solveChallenge({ challenge, deriveKey, timeout: 15000 })
+      if (!solution) throw new Error('Verification timed out. Please try again.')
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: AbortSignal.timeout(20000),
         body: JSON.stringify({
-          name, email, message, intent, company, elapsed: Date.now() - started.current,
+          name, email, message, intent, company, elapsed, challenge, solution,
           ...(showProjectDetails ? { category, platform, links } : {}),
         }),
       })
-      if (res.status === 429) throw new Error('Too many messages. Please try again in 15 minutes.')
+      if (res.status === 429) throw new Error('Too many messages. Please try again in a minute.')
       if (res.status === 400) throw new Error('Check your email address and message and try again.')
-      if (!res.ok || !(await res.json()).ok) throw new Error('Could not confirm delivery.')
+      if (res.status === 403) throw new Error('Verification failed. Please try again.')
+      if (res.status === 409) throw new Error('This verification was already used. Your message may already be saved.')
+      const result = res.ok && await res.json()
+      if (!result.ok && !result.success) throw new Error('Could not confirm delivery.')
       started.current = Date.now()
       setNote('Thanks! We received your message.')
       setName(''); setEmail(''); setMessage('')
@@ -150,7 +169,7 @@ export default function ContactUs() {
           name="company"
           value={company}
           onChange={(e) => setCompany(e.target.value)}
-          className="hidden"
+          aria-hidden="true" className="hidden"
           tabIndex={-1}
           autoComplete="off"
         />
